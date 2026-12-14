@@ -140,7 +140,7 @@ function page9(n){
 const l=indexOfLevel(n),m=all9[n-1],path=groups[l][1],last=path[path.length-1]===n
 return nav9(n)+'<small>NIVEL '+id9(l+1)+' · '+label(n)+'</small>'+(n===19?final9():`
 <h2>${m[0]}</h2><p class="goal9">${m[2]}</p>
-${n===1?'<div id="pilot"></div><h3>Repaso breve · Video original</h3>':''}<div class="deck9"><div><video id="clip9" preload="metadata" controls playsinline src="clases/${n}.mp4" aria-label="Microclase visual de dos minutos"></video><div class="actions9">${button('speak','▶ Ver con narración')}${button('mute','Solo video')}${button('restart','Repetir')}</div><span>8 escenas · 2 minutos. La voz depende de tu navegador. Puedes pausar o mover la barra del video. El texto completo está debajo.</span></div>
+<div id="pilot"></div><h3>Repaso breve · Video original</h3><div class="deck9"><div><video id="clip9" preload="metadata" controls playsinline src="clases/${n}.mp4" aria-label="Microclase visual de dos minutos"></video><div class="actions9">${button('speak','▶ Ver con narración')}${button('mute','Solo video')}${button('restart','Repetir')}</div><span>8 escenas · 2 minutos. La voz depende de tu navegador. Puedes pausar o mover la barra del video. El texto completo está debajo.</span></div>
 <div><small>LA IDEA</small><h3>${m[3]}</h3><details><summary>Explícamelo más fácil</summary><p>${simple[n-1]}</p></details>${dictionary()}</div></div>
 <div class="box9"><small>CASO SIMULADO · FARMACIA</small><p>${m[4]}</p>${extra9(n)}</div>
 <h3>Tu trabajo paso a paso</h3>${m.slice(5,9).map((t,i)=>'<div class="row9"><b>Paso '+(i+1)+'</b><div>'+t+'</div></div>').join('')}
@@ -173,7 +173,7 @@ current=part&&+part[2]>=1&&+part[2]<=19?+part[2]:0
 track=part?part[1]:'niveles'
 if(current){state.last=moduleHash(current);save()}
 app.innerHTML=current?page9(current):home()
-if(current&&current<19){video9(current);if(current===1&&window.piloto)closePilot=window.piloto(by("pilot"));recalc();if(current===5)classify()}
+if(current&&current<19){video9(current);if(window.piloto)closePilot=window.piloto(by("pilot"),current,all9[current-1],ex9[current-1],thumbnail(+all9[current-1][1]));recalc();if(current===5)classify()}
 if(current===5&&location.search.includes('clasificar'))by('class9').scrollIntoView()
 else window.scrollTo(0,0)
 }
