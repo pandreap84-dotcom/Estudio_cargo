@@ -51,7 +51,7 @@ header nav a{background:transparent;color:#165748}
 @media(max-width:720px){.hero9,.deck9,#academy .level9,.sort9{grid-template-columns:minmax(0,1fr)}header nav{gap:2px}header nav a{padding:8px}.hero9 .photo{aspect-ratio:1.5;max-width:340px;width:100%;margin:auto}.route9 select{order:5;flex-basis:100%}#academy .targets9 button{padding:9px;font-size:14px}.actions9{gap:6px}#academy .actions9 button{padding:9px;font-size:14px}}
 @media print{header,#academy button,#academy video,.actions9,#back9,#academy a,#dict9{display:none!important}.deck9{display:block}.row9{break-inside:avoid}body{background:white}}
 </style>
-<header><strong><b>✳</b>CATMAN</strong><nav><a href="#niveles">10 niveles</a><a href="#modulos">18 módulos</a><a href="#biblioteca">Biblioteca</a></nav></header>
+<header><strong><b>✳</b>CATMAN</strong><nav><a href="#simulador">Simulador CATMAN</a><a href="#niveles">10 niveles</a><a href="#modulos">18 módulos</a><a href="#biblioteca">Biblioteca</a></nav></header>
 <main><button hidden id="back9"></button><div id="storage9" role="status"></div><div id="academy"></div><div id="previous9" hidden><section>
 <svg viewBox="0 0 300 190" aria-hidden="true" fill="none" stroke="#99d6bc" stroke-width="3"><rect x="27" y="19" width="244" height="151" rx="12"/><path d="M27 96H271M27 151H271"/><g fill="#91cfbb" stroke="none"><rect x="43" y="108" width="21" height="42" rx="4" fill="#91cfbb"/><rect x="70" y="115" width="21" height="35" rx="4" fill="#91cfbb"/><rect x="97" y="115" width="21" height="35" rx="4" fill="#91cfbb"/><rect x="124" y="108" width="21" height="42" rx="4" fill="#91cfbb"/><rect x="151" y="115" width="21" height="35" rx="4" fill="#91cfbb"/><rect x="178" y="115" width="21" height="35" rx="4" fill="#d5f599"/><rect x="205" y="108" width="21" height="42" rx="4" fill="#d5f599"/><rect x="232" y="115" width="21" height="35" rx="4" fill="#d5f599"/><path fill="#d5f599" d="M64 34h20v16h16v20H84v16H64V70H48V50h16Z"/><path d="M129 94V63h32v31m12 0V48h32v46m12 0V33h32v61"/></g></svg>
 <small>GESTIÓN POR CATEGORÍAS</small><h1>Capacitaciones gratuitas<br>complementarias</h1>
@@ -460,10 +460,10 @@ show()
 <article><i>03</i><div><h2>Indicadores para medir la rentabilidad de tu farmacia</h2><span>Dos indicadores de rentabilidad</span></div><label><input type="checkbox" value="q7RG7H2xD4o" aria-label="Marcar como vista la capacitación 3">Vista</label><a href="https://www.youtube.com/watch?v=q7RG7H2xD4o" target="_blank" rel="noopener noreferrer">▶ Ver clase</a></article>
 <article><i>04</i><div><h2>Automatización de planogramas</h2><span>NielsenIQ Spaceman · Inglés</span></div><label><input type="checkbox" value="1XcpxX4AURA" aria-label="Marcar como vista la capacitación 4">Vista</label><a href="https://www.youtube.com/watch?v=1XcpxX4AURA" target="_blank" rel="noopener noreferrer">▶ Ver demostración</a></article>
 <p><span>Los videos se abren en YouTube en otra pestaña. <span id="info">Tu avance se guarda en este navegador.</span></span></p></div></main>
-<footer>Mi Academia CATMAN <b>Versión 9.2</b></footer>
+<footer>Mi Academia CATMAN <b>Versión 10.0</b></footer>
 <script>
 const boxes=[...document.querySelectorAll('article input[type=checkbox]')];
 function update(){const n=boxes.filter(b=>b.checked).length;document.querySelector('#previous9 progress').value=n;document.querySelector('#previous9 output').textContent=n+' de 4 vistas'}
 function warn(){document.getElementById('info').textContent='El navegador no permite guardar tu avance.'}
 for(const b of boxes){const key='catman.vista.'+b.value;try{b.checked=localStorage.getItem(key)==='1'}catch{warn()}b.onchange=()=>{update();try{localStorage.setItem(key,b.checked?'1':'0')}catch{warn()}}}update()
-</script><script src="piloto.js?v=92"></script><script src="ruta9.js?v=92"></script></html>
+</script><script src="piloto.js?v=92"></script><script src="mercado.js"></script><script src="ruta9.js?v=100"></script></html>

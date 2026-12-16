@@ -57,7 +57,7 @@ return button('go:'+moduleHash(n),'<span>'+score(n)+label(n)+'</span>'+title(n)+
 const progress=()=>all9.filter((_,i)=>state['pass'+(i+1)]).length
 function home(){
 return `<div class="hero9"><div><small>RUTA PROFESIONAL · DROGUERÍAS</small><h1>Aprende a ser CATMAN</h1><p>Desde recibir una categoría hasta defender tu plan de 90 días. Empieza por el cargo o retoma tu última clase.</p><div class="actions9">${button('go:'+moduleHash(1),'Empezar por el módulo 01 →','accent9')}${state.last?button('go:'+state.last,'Retomar · '+label(+state.last.split('-')[1])):''}</div></div>${thumbnail(14)}</div>
-<div class="bar9"><b>${progress()} de 18 módulos aprobados</b> <progress value="${progress()}" max="18"></progress> <span>${state.pass19?'✓ Proyecto revisado':'Proyecto final pendiente'}</span></div>
+<a href="#simulador">Practicar con el simulador de mercado · 8 módulos →</a><div class="bar9"><b>${progress()} de 18 módulos aprobados</b> <progress value="${progress()}" max="18"></progress> <span>${state.pass19?'✓ Proyecto revisado':'Proyecto final pendiente'}</span></div>
 <div class="actions9">${button('go:niveles','10 niveles · Ruta recomendada',track==='niveles'?'active9':'')}${button('go:modulos','18 módulos · Orden numérico',track==='modulos'?'active9':'')}</div>
 <p>${track==='niveles'?'Cada nivel reúne decisiones relacionadas. El número del módulo se conserva para que lo ubiques en el índice.':'Recorre los 18 temas en el orden de tu lista. Las notas y resultados son comunes a las dos rutas.'}</p>
 ${track==='niveles'?groups.map(([t,ns],i)=>'<div class="level9"><div><small>NIVEL '+id9(i+1)+'</small><h3>'+t+'</h3><span>'+ns.filter(n=>state['pass'+n]).length+' de '+ns.length+' completados</span></div><div class="cards9">'+ns.map(card).join('')+'</div></div>').join(''):'<div class="grid9">'+order().map(card).join('')+'</div>'}
@@ -168,6 +168,7 @@ closePilot?.();closePilot=null
 silence()
 const h=location.hash.slice(1),part=h.match(/^(niveles|modulos)(?:-(\d+))?$/),old=h==='zonas'||h==='taller30'||h==='biblioteca'||/^recurso-\d+$/.test(h)
 app.hidden=old;by('previous9').hidden=!old;by('back9').hidden=!old
+if(/^simulador(-[1-8])?$/.test(h)){current=0;app.innerHTML="";window.mercado(app,Number(h.split("-")[1])||0);window.scrollTo(0,0);return}
 if(old){by("clip9")?.pause();by('back9').textContent='← Volver a '+(state.last?label(+state.last.split('-')[1]):'la ruta CATMAN');window.openPrevious9(h);return}
 current=part&&+part[2]>=1&&+part[2]<=19?+part[2]:0
 track=part?part[1]:'niveles'
