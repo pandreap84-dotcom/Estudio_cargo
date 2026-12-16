@@ -139,7 +139,7 @@ return '<details class="box9"><summary>Cierre del nivel '+(l+1)+' · '+(state['l
 function page9(n){
 const l=indexOfLevel(n),m=all9[n-1],path=groups[l][1],last=path[path.length-1]===n
 return nav9(n)+'<small>NIVEL '+id9(l+1)+' · '+label(n)+'</small>'+(n===19?final9():`
-<h2>${m[0]}</h2><p class="goal9">${m[2]}</p>
+<h2>${m[0]}</h2>${[4,13].includes(n)?'<a href="#flujo">Explorar Customer Flow →</a>':""}<p class="goal9">${m[2]}</p>
 <div id="pilot"></div><h3>Repaso breve · Video original</h3><div class="deck9"><div><video id="clip9" preload="metadata" controls playsinline src="clases/${n}.mp4" aria-label="Microclase visual de dos minutos"></video><div class="actions9">${button('speak','▶ Ver con narración')}${button('mute','Solo video')}${button('restart','Repetir')}</div><span>8 escenas · 2 minutos. La voz depende de tu navegador. Puedes pausar o mover la barra del video. El texto completo está debajo.</span></div>
 <div><small>LA IDEA</small><h3>${m[3]}</h3><details><summary>Explícamelo más fácil</summary><p>${simple[n-1]}</p></details>${dictionary()}</div></div>
 <div class="box9"><small>CASO SIMULADO · FARMACIA</small><p>${m[4]}</p>${extra9(n)}</div>
@@ -168,6 +168,7 @@ closePilot?.();closePilot=null
 silence()
 const h=location.hash.slice(1),part=h.match(/^(niveles|modulos)(?:-(\d+))?$/),old=h==='zonas'||h==='taller30'||h==='biblioteca'||/^recurso-\d+$/.test(h)
 app.hidden=old;by('previous9').hidden=!old;by('back9').hidden=!old
+if(h==="flujo"){current=0;window.flujo(app);window.scrollTo(0,0);return}
 if(/^simulador(-[1-8])?$/.test(h)){current=0;app.innerHTML="";window.mercado(app,Number(h.split("-")[1])||0);window.scrollTo(0,0);return}
 if(old){by("clip9")?.pause();by('back9').textContent='← Volver a '+(state.last?label(+state.last.split('-')[1]):'la ruta CATMAN');window.openPrevious9(h);return}
 current=part&&+part[2]>=1&&+part[2]<=19?+part[2]:0
