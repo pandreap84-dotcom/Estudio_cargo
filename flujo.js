@@ -42,7 +42,7 @@ ${qs.map(([title,q,h],i)=>`<div class="q"><b>${i+1} · ${title}</b><label>${q}<i
 <div class="box9"><h3>4 · Presenta tu decisión</h3><label>¿Qué alternativa recomendarías por su aporte económico?<select id="fDecision"><option value="">Elige una opción</option>${cases.map(([z],i)=>'<option value="'+i+'">'+z+'</option>').join('')}</select></label><button id="fVerify">Evaluar decisión</button><output id="fResult" role="status"></output>
 <label>Tu informe para gerencia<textarea rows="5" id="fMemo" placeholder="Recomiendo… porque… El responsable será… Revisaremos el resultado el día…"></textarea></label><button id="fFile">Descargar informe y datos</button>
 <details><summary>Comparar con una respuesta de comité</summary>Propongo probar señalización durante una semana. En el caso simulado aporta $100.000 adicionales después del gasto. Operaciones instalará el aviso y contará entradas, paso y detenciones. El CATMAN contrastará las compras y el margen con una tienda similar al cierre de la semana. Revisaremos también inventario, precios y promociones antes de atribuir el cambio al aviso.</details></div>
-<div class="actions9"><a href="#niveles-4">Comprador</a><a href="#niveles-13">Gestión de espacios</a><a href="#zonas">Zonas y rutinas</a><a href="#simulador">Simulador de mercado</a></div></div>`
+<div class="actions9"><a href="#niveles-4">Comprador</a><a href="#niveles-13">Gestión de espacios</a><a href="#zonas">Zonas y rutinas</a><a href="#simulador">Simulador de mercado</a><a href="#mirada">Eye Tracking y tienda virtual</a></div></div>`
 const e=id=>document.getElementById('f'+id)
 function draw(){
 const [,pass,stop,buy]=cases[mode],data=[[pass,stop,buy],[650,580,490],[180,98,64],[300+pass,170,86],[430,210,105],[850,750,660]]

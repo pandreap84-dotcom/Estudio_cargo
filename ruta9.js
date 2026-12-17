@@ -57,7 +57,7 @@ return button('go:'+moduleHash(n),'<span>'+score(n)+label(n)+'</span>'+title(n)+
 const progress=()=>all9.filter((_,i)=>state['pass'+(i+1)]).length
 function home(){
 return `<div class="hero9"><div><small>RUTA PROFESIONAL · DROGUERÍAS</small><h1>Aprende a ser CATMAN</h1><p>Desde recibir una categoría hasta defender tu plan de 90 días. Empieza por el cargo o retoma tu última clase.</p><div class="actions9">${button('go:'+moduleHash(1),'Empezar por el módulo 01 →','accent9')}${state.last?button('go:'+state.last,'Retomar · '+label(+state.last.split('-')[1])):''}</div></div>${thumbnail(14)}</div>
-<a href="#simulador">Practicar con el simulador de mercado · 8 módulos →</a><div class="bar9"><b>${progress()} de 18 módulos aprobados</b> <progress value="${progress()}" max="18"></progress> <span>${state.pass19?'✓ Proyecto revisado':'Proyecto final pendiente'}</span></div>
+<a href="#simulador">Practicar con el simulador de mercado · 8 módulos →</a><a href="#mirada">Eye Tracking y tienda virtual · Simulador →</a><div class="bar9"><b>${progress()} de 18 módulos aprobados</b> <progress value="${progress()}" max="18"></progress> <span>${state.pass19?'✓ Proyecto revisado':'Proyecto final pendiente'}</span></div>
 <div class="actions9">${button('go:niveles','10 niveles · Ruta recomendada',track==='niveles'?'active9':'')}${button('go:modulos','18 módulos · Orden numérico',track==='modulos'?'active9':'')}</div>
 <p>${track==='niveles'?'Cada nivel reúne decisiones relacionadas. El número del módulo se conserva para que lo ubiques en el índice.':'Recorre los 18 temas en el orden de tu lista. Las notas y resultados son comunes a las dos rutas.'}</p>
 ${track==='niveles'?groups.map(([t,ns],i)=>'<div class="level9"><div><small>NIVEL '+id9(i+1)+'</small><h3>'+t+'</h3><span>'+ns.filter(n=>state['pass'+n]).length+' de '+ns.length+' completados</span></div><div class="cards9">'+ns.map(card).join('')+'</div></div>').join(''):'<div class="grid9">'+order().map(card).join('')+'</div>'}
@@ -139,7 +139,7 @@ return '<details class="box9"><summary>Cierre del nivel '+(l+1)+' · '+(state['l
 function page9(n){
 const l=indexOfLevel(n),m=all9[n-1],path=groups[l][1],last=path[path.length-1]===n
 return nav9(n)+'<small>NIVEL '+id9(l+1)+' · '+label(n)+'</small>'+(n===19?final9():`
-<h2>${m[0]}</h2>${[4,13].includes(n)?'<a href="#flujo">Explorar Customer Flow →</a>':""}<p class="goal9">${m[2]}</p>
+<h2>${m[0]}</h2>${[4,13].includes(n)?'<a href="#flujo">Explorar Customer Flow →</a><a href="#mirada">Practicar Eye Tracking →</a>':""}<p class="goal9">${m[2]}</p>
 <div id="pilot"></div><h3>Repaso breve · Video original</h3><div class="deck9"><div><video id="clip9" preload="metadata" controls playsinline src="clases/${n}.mp4" aria-label="Microclase visual de dos minutos"></video><div class="actions9">${button('speak','▶ Ver con narración')}${button('mute','Solo video')}${button('restart','Repetir')}</div><span>8 escenas · 2 minutos. La voz depende de tu navegador. Puedes pausar o mover la barra del video. El texto completo está debajo.</span></div>
 <div><small>LA IDEA</small><h3>${m[3]}</h3><details><summary>Explícamelo más fácil</summary><p>${simple[n-1]}</p></details>${dictionary()}</div></div>
 <div class="box9"><small>CASO SIMULADO · FARMACIA</small><p>${m[4]}</p>${extra9(n)}</div>
@@ -163,11 +163,13 @@ let x=ex9[n-1],v=custom?Array.from(app.querySelectorAll('.value9'),e=>e.valueAsN
 if(v.some(k=>!Number.isFinite(k)||k<0)||([4,5,6].includes(n)&&v[1]>v[0])||(n===2&&v[1]+v[2]>v[0])||(n===9&&v[1]>=100)||(n===10&&v[2]>100)||(n===17&&v.some(k=>k>100)))return NaN
 return x[6](...v)}
 function recalc(){let y=compute(current);by('answer9').textContent=Number.isFinite(y)?ex9[current-1][3]+' · '+num(y):'Revisa las cantidades, porcentajes y divisores.'}
-let closePilot;function draw(){
+let closePilot,closeEye;function draw(){
+closeEye?.();closeEye=null
 closePilot?.();closePilot=null
 silence()
 const h=location.hash.slice(1),part=h.match(/^(niveles|modulos)(?:-(\d+))?$/),old=h==='zonas'||h==='taller30'||h==='biblioteca'||/^recurso-\d+$/.test(h)
 app.hidden=old;by('previous9').hidden=!old;by('back9').hidden=!old
+if(h==="mirada"){current=0;closeEye=window.mirada(app);window.scrollTo(0,0);return}
 if(h==="flujo"){current=0;window.flujo(app);window.scrollTo(0,0);return}
 if(/^simulador(-[1-8])?$/.test(h)){current=0;app.innerHTML="";window.mercado(app,Number(h.split("-")[1])||0);window.scrollTo(0,0);return}
 if(old){by("clip9")?.pause();by('back9').textContent='← Volver a '+(state.last?label(+state.last.split('-')[1]):'la ruta CATMAN');window.openPrevious9(h);return}
