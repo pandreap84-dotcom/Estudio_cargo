@@ -8,6 +8,21 @@ const catalogs=[
 [['Champú anticaspa','400 ml',29000,28,'bottle'],['Mascarilla capilar premium','250 ml',45000,46,'jar'],['Champú hidratante','400 ml',24000,34,'bottle'],['Acondicionador','350 ml',23500,36,'bottle'],['Crema para peinar','200 ml',20000,32,'tube'],['Kit capilar de viaje','2 minis',30000,38,'box'],['Peine desenredante','1 und.',12000,40,'box'],['Aceite capilar','50 ml',35000,43,'drop']],
 [['Crema dental encías','100 ml',23000,28,'tube'],['Crema dental premium','90 ml',26000,46,'tube'],['Cepillo suave','1 und.',15000,35,'brush'],['Crema dental diaria','100 ml',13000,32,'tube'],['Enjuague bucal','250 ml',23000,34,'bottle'],['Kit oral de viaje','2 piezas',22000,37,'box'],['Seda dental','50 m',10500,41,'box'],['Cepillo eléctrico básico','1 und.',69000,39,'brush']]
 ]
+// Subcategorías didácticas: una necesidad de compra compartida, no un catálogo interno de Cruz Verde.
+const subcategories=[
+ ['Protección solar','Tratamiento facial','Hidratación facial','Limpieza facial','Cuidado corporal','Protección solar','Cuidado labial','Tratamiento facial'],
+ ['Maquillaje de rostro','Labios','Ojos','Maquillaje de rostro','Maquillaje de rostro','Kits de maquillaje','Accesorios','Maquillaje de rostro'],
+ ['Desodorantes','Cuidado corporal','Higiene corporal','Higiene corporal','Higiene femenina','Kits de aseo','Pañuelos','Cuidado corporal'],
+ ['Champús','Tratamientos capilares','Champús','Acondicionadores','Peinado','Kits capilares','Accesorios capilares','Tratamientos capilares'],
+ ['Cremas dentales','Cremas dentales','Cepillos dentales','Cremas dentales','Enjuagues','Kits de higiene oral','Higiene interdental','Cepillos dentales']
+]
+const groupColors=['#F5D88B','#C3DED5','#D3DEF2','#EACFE8','#F6D9BD','#DCE8B9','#E0DBD4']
+const modeNames={vertical:'Vertical',horizontal:'Horizontal',mixta:'Mixta'}
+const modeInfo={
+ vertical:'Agrupa cada subcategoría en una columna, de arriba hacia abajo. Si necesita más de cuatro frentes, puede ampliarse a una columna contigua.',
+ horizontal:'Agrupa cada subcategoría en una fila, de izquierda a derecha. Si supera los espacios de una fila, puede continuar en una fila contigua.',
+ mixta:'Construye bloques contiguos por subcategoría. Pueden usar filas y columnas, por ejemplo una zona solar rectangular o en L. No obliga a que todos los bloques tengan la misma forma.'
+}
 const roles=['Destino','Motivacional','Rutina','Rutina','Rutina','Estacional','Conveniencia','Motivacional']
 const brandNames=['Alba','Verde','Brisa','Cima','Brisa','Alba','Cima','Verde']
 const palette=['#369e95','#a565a0','#436e9e','#d69752','#7f9b52','#e2ad41','#c46c76','#7d7fa9']
@@ -22,7 +37,7 @@ const width=l=>l===2?3:2
 function getProducts(c){return catalogs[c].map(([name,size,price,rate,shape],id)=>{
  let [planned,appeal,convert,demand,stock,capacity]=profiles[id]
  const cost=Math.round(price*(100-rate)/100)
- return {id,name,size,price,cost,rate,shape,planned,appeal,convert,demand,stock,capacity,role:roles[id],brand:brandNames[id],color:palette[id]}
+ return {id,name,sub:subcategories[c][id],groupColor:groupColors[[...new Set(subcategories[c])].indexOf(subcategories[c][id])],size,price,cost,rate,shape,planned,appeal,convert,demand,stock,capacity,role:roles[id],brand:brandNames[id],color:palette[id]}
 })}
 function baseline(l){return l===2?[3,5,3,0,2,0,4,7,2,1,6,4]:[3,5,0,2,4,7,1,6]}
 function calculate(cat,l,layout){
@@ -38,7 +53,34 @@ function calculate(cat,l,layout){
  })
  return {rows,units:sum(rows.map(x=>x.units)),sales:sum(rows.map(x=>x.sales)),margin:sum(rows.map(x=>x.margin)),core:sum(essential.map(i=>rows[i].units))}
 }
-function metrics(cat,l,order){
+// Los vecinos comparten lado (no esquina). El bloque tiene que quedar conectado, incluso si ocupa más de una altura.
+function boardGeometry(cells,cols,mode){
+ if(!cells.length)return {ok:false,connected:false,oriented:false}
+ const cellSet=new Set(cells),seen=new Set([cells[0]]),queue=[cells[0]]
+ function add(v){if(cellSet.has(v)&&!seen.has(v)){seen.add(v);queue.push(v)}}
+ for(let at=0;at<queue.length;at++){
+  const a=queue[at],r=Math.floor(a/cols),c=a%cols
+  if(r>0)add(a-cols);if(r<3)add(a+cols);if(c>0)add(a-1);if(c<cols-1)add(a+1)
+ }
+ const rows=cells.map(x=>Math.floor(x/cols)),columns=cells.map(x=>x%cols)
+ const rowSpan=Math.max(...rows)-Math.min(...rows)+1,colSpan=Math.max(...columns)-Math.min(...columns)+1
+ const connected=seen.size===cells.length
+ const oriented=mode==='vertical'?colSpan<=Math.ceil(cells.length/4):mode==='horizontal'?rowSpan<=Math.ceil(cells.length/cols):true
+ return {ok:connected&&oriented,connected,oriented,rowSpan,colSpan}
+}
+function structure(cat,l,layout,mode='mixta'){
+ const cols=width(l),groups=[...new Set(subcategories[cat])]
+ const rows=groups.map((name,i)=>{
+  const ids=subcategories[cat].map((n,j)=>n===name?j:-1).filter(j=>j>=0)
+  const cells=layout.map((id,j)=>ids.includes(id)?j:-1).filter(j=>j>=0)
+  let g=boardGeometry(cells,cols,mode)
+  const why=!cells.length?'No quedó ningún producto de esta subcategoría.':!g.connected?'Bloque separado: acerca sus productos hasta que compartan lados.':!g.oriented?'Está agrupado, pero no sigue la dirección '+modeNames[mode].toLowerCase()+' elegida.':'Bloque contiguo'+(cells.length===1?' de un frente.':'.')
+  return {name,ids,cells,color:groupColors[i],why,...g}
+ })
+ const passed=rows.filter(r=>r.ok).length
+ return {rows,passed,total:rows.length,ok:passed===rows.length}
+}
+function metrics(cat,l,order,mode='mixta'){
  const orig=baseline(l),before=calculate(cat,l,orig),after=calculate(cat,l,order),p=getProducts(cat)
  const changed=order.some((v,i)=>v!==orig[i]),fee=l===2&&changed?setup:0,delta=after.margin-before.margin-fee
  const access=[0,2].every(k=>after.rows[k].places.some(r=>r===1||r===2))
@@ -47,27 +89,70 @@ function metrics(cat,l,order){
  const basic=[['Mejorar la atención de '+p[1].name,targetUp,'Compara el porcentaje de personas que lo miran en ambos diseños.'],['Conservar el producto destino y la rutina clave en ojos o manos',access,'Mantén '+p[0].name+' y '+p[2].name+' fáciles de alcanzar.'],['Mantener los ocho productos',after.rows.every(r=>r.facings>0),'Todos deben conservar al menos un frente.']]
  const commercial=[['Incrementar el margen bruto total',delta>0,'Compara el margen de toda la categoría, no solo el producto movido.'],['Conservar al menos 90 % de las unidades de destino y rutina',after.core>=before.core*.9,'La demanda planificada sigue siendo prioritaria.'],['Mantener el surtido básico',coverage,'No retires los cuatro SKU esenciales.']]
  let checks=l===0?basic:l===1?commercial.map((x,i)=>i===2?['Mantener los ocho productos',after.rows.every(r=>r.facings>0),'Todos deben conservar al menos un frente.']:x):[['Lograr margen incremental positivo después del gasto',delta>0,'El cambio cuesta $80.000 una vez. Evalúa el resultado neto.'],commercial[1],commercial[2],['Mejorar la atención del producto estratégico',targetUp,'La gerencia quiere facilitar el descubrimiento de '+p[1].name+'.']]
- return {before,after,fee,delta,checks}
+ const grouping=structure(cat,l,order,mode)
+ checks.push(['Respetar las subcategorías y la distribución '+modeNames[mode].toLowerCase(),grouping.ok,grouping.ok?'Todos los bloques de necesidad están agrupados según tu estrategia.':'Agrupaste '+grouping.passed+' de '+grouping.total+' subcategorías. Revisa los bloques separados o fuera de dirección.'])
+ return {before,after,fee,delta,checks,grouping}
 }
-function suggestion(cat,l,order){
- // finite local improvement, prioritizing management requirements; not a proof of global optimum
- const score=o=>{let r=metrics(cat,l,o);return r.checks.filter(x=>x[1]).length*1e9+r.delta}
- let best=order.slice(),bestScore=score(best)
- for(let run=0;run<8;run++){
-  let next=best,ns=bestScore
-  for(let i=0;i<best.length;i++){
-   for(let j=i+1;j<best.length;j++){
-    if(best[i]===best[j])continue
-    let z=best.slice();[z[i],z[j]]=[z[j],z[i]];let s=score(z);if(s>ns){ns=s;next=z}
-   }
-   if(l===2)for(let k=0;k<8;k++){
-    if(best[i]===k)continue
-    let z=best.slice();z[i]=k;if(essential.some(id=>!z.includes(id)))continue
-    let s=score(z);if(s>ns){ns=s;next=z}
+// Construimos propuestas geométricamente válidas antes de optimizar. El margen no puede compensar bloques rotos.
+function suggestion(cat,l,order,mode='mixta'){
+ const cols=width(l),n=cols*4,groups=[...new Set(subcategories[cat])].map(name=>subcategories[cat].map((x,i)=>x===name?i:-1).filter(i=>i>=0))
+ let rng=11931+cat*1009+l*997+Object.keys(modeNames).indexOf(mode)*814
+ const random=()=>{rng=(Math.imul(1664525,rng)+1013904223)>>>0;return rng/4294967296}
+ const shuffle=a=>{let z=a.slice();for(let i=z.length-1;i>0;i--){let j=Math.floor(random()*(i+1));[z[i],z[j]]=[z[j],z[i]]}return z}
+ const masks=Array.from({length:n+1},()=>[])
+ for(let m=1;m<1<<n;m++){
+  const cells=[];for(let j=0;j<n;j++)if(m&(1<<j))cells.push(j)
+  if(boardGeometry(cells,cols,mode).ok)masks[cells.length].push({m,cells})
+ }
+ let best=null,bs=-Infinity
+ function score(o){
+  const m=metrics(cat,l,o,mode)
+  if(!m.grouping.ok||essential.some(id=>!o.includes(id))||(l!==2&&new Set(o).size!==8))return -Infinity
+  return m.checks.filter(x=>x[1]).length*1e9+m.delta
+ }
+ function tryOrder(z){const sc=score(z);if(sc>bs){bs=sc;best=z.slice()}}
+ tryOrder(order)
+ // Bloques de tamaño variable; en avanzado se añaden cuatro frentes, sin perder las necesidades de compra.
+ for(let trial=0;trial<(l===2?260:160);trial++){
+  let skuGroups=groups.map(g=>g.slice())
+  if(l===2){
+   // Candidatos con frentes adicionales y, si procede, surtido reducido dentro de un bloque.
+   for(let k=0;k<4;k++){let id=Math.floor(random()*8);skuGroups[groups.findIndex(g=>g.includes(id))].push(id)}
+   if(trial%4===0){
+    for(let k=0;k<skuGroups.length;k++){let a=skuGroups[k],eligible=a.filter(id=>!essential.includes(id)&&a.some(x=>x!==id));if(a.length>1&&eligible.length&&random()<.4){let from=eligible[0],to=a.find(id=>id!==from);a[a.indexOf(from)]=to}}
    }
   }
-  if(ns<=bestScore)break
-  best=next;bestScore=ns
+  let ordered=shuffle(skuGroups).sort((a,b)=>b.length-a.length),placed=new Array(n).fill(-1),budget=1600
+  function place(index,used){
+   if(index===ordered.length)return true
+   if(--budget<0)return false
+   const products=shuffle(ordered[index])
+   for(let b of shuffle(masks[products.length])){
+    if(used&b.m)continue
+    b.cells.forEach((c,k)=>placed[c]=products[k])
+    if(place(index+1,used|b.m))return true
+   }
+   return false
+  }
+  if(place(0,0))tryOrder(placed)
+ }
+ if(!best)return null
+ // Mejora comercial por cambios locales que conserven la estructura.
+ for(let run=0;run<7;run++){
+  let next=best,ns=bs
+  function test(z){const sc=score(z);if(sc>ns){ns=sc;next=z}}
+  for(let i=0;i<n;i++){
+   for(let j=i+1;j<n;j++){
+    if(best[i]===best[j])continue
+    let z=best.slice();[z[i],z[j]]=[z[j],z[i]];test(z)
+   }
+   if(l===2)for(let id=0;id<8;id++){
+    if(best[i]===id)continue
+    let z=best.slice();z[i]=id;test(z)
+   }
+  }
+  if(ns<=bs)break
+  best=next;bs=ns
  }
  return best
 }
@@ -129,27 +214,53 @@ const css=`<style>
 #lp .lpQuiz label{font-size:15px}
 #lp .lpSource{font-size:12px;color:#547068}
 #lp .lpPin{position:sticky;top:8px}
+#lp .lpModes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:12px 0}
+#lp .lpModes button{padding:10px;background:white;color:#21473d;border:1px solid #c7d8cb;text-align:left;border-radius:10px;display:flex;flex-direction:column;gap:5px;min-width:0}
+#lp .lpModes button[aria-pressed=true]{outline:2px solid #14704f;background:#e9f6ed}
+#lp .lpMiniGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;width:100%;max-width:160px}
+#lp .lpMiniGrid span{height:16px;border-radius:3px}
+#lp .lpModes b{font-size:16px}#lp .lpModes small{font-size:12px;line-height:1.25}
+#lp .lpGroupLabel{font-size:12px;font-weight:700;padding:4px 6px;border-radius:5px;display:inline-block;color:#263d38;line-height:1.25}
+#lp .lpSlot .lpGroupLabel{margin-top:2px;max-width:100%;overflow-wrap:anywhere;position:relative;z-index:4}
+#lp .lpGroupList{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+#lp .lpStructure{padding:12px;border-radius:10px;border:1px solid #d3e0d7;background:#f4f9f5;margin:12px 0}
+#lp .lpStructure p{margin:4px 0 8px}
+#lp .lpStructRow{display:grid;grid-template-columns:minmax(120px,1fr) minmax(0,2fr);gap:8px;align-items:start;border-top:1px solid #dae5dc;padding:7px 0;font-size:13px}
+#lp .lpHintGrid{display:grid;grid-template-columns:80px repeat(var(--hintcols),minmax(0,1fr));gap:4px;margin:10px 0}
+#lp .lpHintGrid div{border-radius:5px;padding:7px;font-size:12px;overflow-wrap:anywhere}
+#lp .lpHintGrid b{display:block;margin-bottom:3px}
+@media(max-width:480px){#lp .lpModes button{padding:7px}#lp .lpModes b{font-size:14px}#lp .lpModes small{font-size:11px}#lp .lpStructRow{grid-template-columns:1fr}}
+
 #lp .lpPalette{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:6px 0 14px}
 #lp .lpPalette button{border:1px solid #c8d8cf;background:white;color:#21473d;text-align:left;font-size:12px;line-height:1.25;padding:8px;min-width:0;cursor:grab}
 #lp .lpPalette button[aria-pressed="true"]{outline:2px solid #0d6b54;background:#d8f2e1}
 @media(max-width:760px){#lp .lpGrid{grid-template-columns:1fr}#lp .lpPin{position:static}#lp .lpSkuName{font-size:11px}#lp .lpPackWrap{height:73px}#lp .lpPack{transform:scale(.88);transform-origin:center bottom}#lp .lpPack:nth-child(2){transform:scale(.75);transform-origin:bottom left}#lp .lpHero p{font-size:16px}#lp .lpTable th,#lp .lpTable td{padding:8px 6px}}
 </style>`
 window.lineal=function(app){
- let cat=0,level=0,layout=baseline(0),selected=null,heat=true,hasRun=false,sort='normal',notice='',drag=null
+ let cat=0,level=0,mode='mixta',layout=baseline(0),selected=null,heat=true,hasRun=false,sort='normal',notice='',drag=null
  let saved={}
- try{saved=JSON.parse(localStorage.getItem('lineal103')||'{}')||{}}catch{}
- function persist(){try{localStorage.setItem('lineal103',JSON.stringify(saved))}catch{}}
+ try{
+ const current=localStorage.getItem('lineal104')
+ saved=JSON.parse(current||localStorage.getItem('lineal103')||'{}')||{}
+ if(!current)for(const k of Object.keys(saved)){
+  const [c,l]=k.split('-').map(Number),o=saved[k]?.order
+  const passed=!!(saved[k]?.passed&&c>=0&&c<5&&l>=0&&l<3&&Array.isArray(o)&&o.length===baseline(l).length&&o.every(x=>Number.isInteger(x)&&x>=0&&x<8)&&o.some((x,i)=>x!==baseline(l)[i])&&metrics(c,l,o,'mixta').checks.every(a=>a[1]))
+  saved[k]={...saved[k],passed,mode:'mixta'}
+ }
+ }catch{}
+ function persist(){try{localStorage.setItem('lineal104',JSON.stringify(saved))}catch{}}
  function key(){return cat+'-'+level}
- function recover(){let s=saved[key()]?.order;layout=Array.isArray(s)&&s.length===baseline(level).length&&s.every(x=>Number.isInteger(x)&&x>=0&&x<8)?s.slice():baseline(level);selected=null;notice='';hasRun=false}
- function storeLayout(){saved[key()]={...saved[key()],order:layout.slice()};persist()}
+ function recover(){mode=modeNames[saved[key()]?.mode]?saved[key()].mode:'mixta';let s=saved[key()]?.order;layout=Array.isArray(s)&&s.length===baseline(level).length&&s.every(x=>Number.isInteger(x)&&x>=0&&x<8)?s.slice():baseline(level);selected=null;notice='';hasRun=false}
+ function storeLayout(){saved[key()]={...saved[key()],order:layout.slice(),mode};persist()}
  app.innerHTML=css+`<div id="lp"><div class="lpHero"><small>ACADEMIA CATMAN · GESTIÓN DE ESPACIOS</small><h1>Construye tu planograma</h1><p>Practica Eye Tracking y gestión de lineales como CATMAN en una droguería Cruz Verde simulada. Lee el encargo de gerencia, analiza los indicadores y mueve productos. Después simula el efecto comercial de tu diseño.</p><a href="#mirada-estudio">Ver estudio A/B de Eye Tracking</a></div>
 <p>Ejercicios con productos y marcas ficticias. Las cifras son simuladas en COP y no corresponden a Cruz Verde. No se usa cámara ni se mide tu mirada.</p>
 <div class="box9"><h2>Elige tu caso</h2><div class="grid9"><label>Categoría<select id="lpCat">${names.map((x,i)=>'<option value="'+i+'">'+x+'</option>').join('')}</select></label><label>Nivel<select id="lpLevel"><option value="0">Básico · Visibilidad y roles</option><option value="1">Intermedio · Rentabilidad comercial</option><option value="2">Avanzado · Frentes y rentabilidad</option></select></label></div><div id="lpBrief" class="lpMsg"></div><p id="lpProgress" class="lpSmall"></p></div>
+<div class="box9"><h2>Antes de mover: organiza por necesidad de compra</h2><p>Primero agrupa productos que el shopper buscaría juntos. Después decide qué altura y espacio darles según atención, ventas y margen. La mejor ganancia no justifica separar una subcategoría.</p><h3>Árbol de categorías del caso</h3><div id="lpTree"></div><h3>Elige la distribución que quieres practicar</h3><div id="lpModes" class="lpModes"></div><p id="lpModeInfo" class="lpMsg"></p><details><summary>¿En qué se diferencia una distribución vertical, horizontal o mixta?</summary><p><b>Vertical:</b> cada bloque baja por una columna; útil para dar presencia a diferentes alturas. <b>Horizontal:</b> una subcategoría ocupa una fila y puede extenderse a una fila contigua si no cabe. <b>Mixta:</b> combina filas y columnas formando bloques de necesidad. En ninguna modalidad se obliga a tener una sola marca ni a colocar todos los productos de mayor margen en la altura de ojos.</p><p>Este ejercicio simplifica todos los frentes a posiciones de igual tamaño. En tienda debes validar dimensiones, restricciones del mueble, shopper, estrategia y disponibilidad real.</p></details></div>
 <div class="box9"><h2>1 · Revisa los datos recibidos</h2><p>Antes de mover productos, mira el margen, el rol, las ventas y el porcentaje de los 1.000 visitantes de categoría que se estima miraron cada producto en el planograma inicial. Selecciona o arrastra un producto del listado para trabajar con él.</p><label>Ordenar datos<select id="lpSort"><option value="normal">Orden original</option><option value="att">Menor atención primero</option><option value="margin">Mayor margen % primero</option><option value="sales">Mayor venta primero</option><option value="units">Más unidades vendidas primero</option></select></label><div class="lpScroll"><table id="lpData" class="lpTable"></table></div><details><summary>Ejemplo para interpretar las cifras</summary><p>Imagina que un sérum se vende a $40.000 y cuesta $28.000. Su margen bruto unitario es $12.000. Si el 15 % de 1.000 visitantes lo mira, son 150 personas; no 150 ventas. La baja atención puede sugerir que vale la pena probar una ubicación más visible, especialmente si el producto tiene potencial comercial.</p></details></div>
 <div class="box9"><h2>2 · Mueve los productos</h2><p id="lpHow"></p><div class="lpActions"><button id="lpHeat" aria-pressed="true">Mapa de calor activado</button><button id="lpReset">Restaurar planograma inicial</button><button id="lpUndo">Deshacer último movimiento</button></div>
-<div class="lpGrid"><div><div id="lpShelf" class="fixture"></div><p class="lpSmall">Mapa proyectado del alcance de cada posición: azul, baja visibilidad; amarillo, media; rojo, alta. El porcentaje encima del envase es la atención estimada en esa posición, no el total del SKU. En avanzado, un SKU puede tener varios frentes.</p></div><div class="lpPanel lpPin"><h3>Productos disponibles</h3><p class="lpSmall">Arrastra desde aquí o toca un producto y luego un espacio.</p><div id="lpPalette" class="lpPalette"></div><h3>Producto seleccionado</h3><div id="lpDetail"></div><div id="lpMoveMessage" class="lpMsg" role="status"></div><div class="lpActions"><button id="lpRun" class="active9">▶ Simular resultados</button></div><p class="lpSmall">Los productos desplazados también cuentan. El resultado se calcula sobre toda la categoría.</p></div></div></div>
+<div class="lpGrid"><div><div id="lpShelf" class="fixture"></div><div id="lpStructure" class="lpStructure" aria-live="polite"></div><p class="lpSmall">Las etiquetas de color identifican subcategorías. Mapa proyectado del alcance de cada posición: azul, baja visibilidad; amarillo, media; rojo, alta. El porcentaje encima del envase es la atención estimada en esa posición, no el total del SKU. En avanzado, un SKU puede tener varios frentes.</p></div><div class="lpPanel lpPin"><h3>Productos disponibles</h3><p class="lpSmall">Arrastra desde aquí o toca un producto y luego un espacio.</p><div id="lpPalette" class="lpPalette"></div><h3>Producto seleccionado</h3><div id="lpDetail"></div><div id="lpMoveMessage" class="lpMsg" role="status"></div><div class="lpActions"><button id="lpRun" class="active9">▶ Simular resultados</button></div><p class="lpSmall">Los productos desplazados también cuentan. El resultado se calcula sobre toda la categoría.</p></div></div></div>
 <div id="lpResults" class="box9" hidden></div>
-<div class="box9"><h2>4 · Sustenta tu decisión ante gerencia</h2><p>Después de simular, explica qué cambiaste, qué indicador mejoró, qué pasó con el margen de toda la categoría y cómo comprobarías la hipótesis en tienda.</p><label>Mi conclusión<textarea id="lpNote" rows="5" placeholder="Recomiendo ubicar… El resultado estimado… Validaría con…"></textarea></label><button id="lpExport">Descargar datos y conclusión para comité</button><details><summary>Conoce la lógica del modelo</summary><p>El modelo usa 1.000 visitantes de categoría al mes. La visibilidad base de cada altura es superior 34 %, ojos 83 %, manos 68 % e inferior 27 %. Son supuestos de enseñanza, no valores medidos. Cada producto tiene un atractivo, una demanda esperada, una probabilidad de compra adicional y una disponibilidad.</p><p>Atención única por SKU = 1.000 × [1 − producto de (1 − probabilidad de mirar cada frente)]. Cada probabilidad es visibilidad de la altura × atractivo del SKU. Las compras estimadas combinan demanda planificada ajustada por facilidad de acceso y compras adicionales de personas expuestas; se limitan por demanda e inventario. En nivel avanzado se añade la capacidad mensual por frente según un ritmo fijo de reposición. Las cifras se redondean a unidades enteras y se supone una unidad por comprador y SKU. Las compras de productos distintos pueden coincidir en una visita.</p><p>Margen bruto = unidades × (precio neto − costo neto). Comparamos ambos planogramas con los mismos supuestos. En avanzado descontamos $80.000 de implementación cuando hay cambios. No se modelan sustitución de marca, impuestos adicionales, promociones ni costos de operación. La proyección es una hipótesis para comprobar en tienda.</p></details></div>
+<div class="box9"><h2>4 · Sustenta tu decisión ante gerencia</h2><p>Después de simular, explica qué cambiaste, qué indicador mejoró, qué pasó con el margen de toda la categoría y cómo comprobarías la hipótesis en tienda.</p><label>Mi conclusión<textarea id="lpNote" rows="5" placeholder="Recomiendo ubicar… El resultado estimado… Validaría con…"></textarea></label><button id="lpExport">Descargar datos y conclusión para comité</button><details><summary>Conoce la lógica del modelo</summary><p>El modelo usa 1.000 visitantes de categoría al mes. La visibilidad base de cada altura es superior 34 %, ojos 83 %, manos 68 % e inferior 27 %. Son supuestos de enseñanza, no valores medidos. Cada producto tiene un atractivo, una demanda esperada, una probabilidad de compra adicional y una disponibilidad.</p><p>Atención única por SKU = 1.000 × [1 − producto de (1 − probabilidad de mirar cada frente)]. Cada probabilidad es visibilidad de la altura × atractivo del SKU. Las compras estimadas combinan demanda planificada ajustada por facilidad de acceso y compras adicionales de personas expuestas; se limitan por demanda e inventario. En nivel avanzado se añade la capacidad mensual por frente según un ritmo fijo de reposición. Las cifras se redondean a unidades enteras y se supone una unidad por comprador y SKU. Las compras de productos distintos pueden coincidir en una visita.</p><p>Margen bruto = unidades × (precio neto − costo neto). Comparamos ambos planogramas con los mismos supuestos. En avanzado descontamos $80.000 de implementación cuando hay cambios. No se modelan sustitución de marca, impuestos adicionales, promociones ni costos de operación. La proyección es una hipótesis para comprobar en tienda. La coherencia se evalúa por separado: cada subcategoría debe tener al menos un frente y sus posiciones deben compartir lados consecutivos (no diagonales). En modalidad vertical se usa una columna por hasta cuatro frentes; en horizontal se usa una fila por hasta el número de posiciones disponibles. Se permiten extensiones contiguas si no cabe el bloque. En mixta se admite cualquier forma conectada. Un bloque incorrecto impide aprobar el caso aunque suba el margen. No se aplica una penalización monetaria inventada.</p></details></div>
 <div class="lpActions"><a href="#mirada-estudio">Recorrido de mirada · Comparación A/B</a><a href="#flujo">Customer Flow</a><a href="#niveles-13">Módulo 13 · Gestión de espacios</a></div></div>`
  const e=id=>document.getElementById('lp'+id),root=e(''),undo=[]
  function message(t){notice=t;e('MoveMessage').textContent=t}
@@ -158,20 +269,33 @@ window.lineal=function(app){
  const requests=[
  'Gerencia solicita dar más visibilidad a '+p[1].name+' sin perder el acceso fácil a '+p[0].name+' y '+p[2].name+'. Conserva los ocho SKU. Puedes intercambiar productos entre alturas.',
  'Gerencia solicita incrementar el margen bruto conjunto sin perder más del 10 % de las unidades proyectadas de los productos destino y rutina. Conserva las ocho referencias y evalúa qué producto gana y cuál cede visibilidad.',
- 'Gerencia te concede 12 frentes y $80.000 de costo único por cambio. Busca un aporte incremental positivo, conservar las referencias esenciales, proteger al menos 90 % de las unidades de destino y rutina y mejorar la atención de '+p[1].name+'. Puedes asignar varios frentes a un SKU o retirar referencias no esenciales.']
- e('Brief').innerHTML='<b>Encargo de gerencia · Cruz Verde, Bogotá Norte (simulado)</b><p>'+requests[level]+'</p>'
+ 'Gerencia te concede 12 frentes y $80.000 de costo único por cambio. Busca un aporte incremental positivo, conservar las referencias esenciales, proteger al menos 90 % de las unidades de destino y rutina y mejorar la atención de '+p[1].name+'. Puedes asignar varios frentes a un SKU o retirar referencias no esenciales si conservas su subcategoría.']
+ e('Brief').innerHTML='<b>Encargo de gerencia · Cruz Verde, Bogotá Norte (simulado)</b><p>'+requests[level]+'</p><p><b>Condición adicional:</b> conserva al menos una referencia de cada subcategoría y reúne sus productos en bloques contiguos, según la modalidad elegida. Evalúa rentabilidad y facilidad de compra por separado.</p>'
  const count=Object.keys(saved).filter(x=>saved[x]?.passed).length
- e('Progress').textContent=count+' de 15 retos con objetivos alcanzados. Avance guardado en este navegador.'
- e('How').textContent=level===2?'Arrastra un envase a otra posición para intercambiarlo. Arrastra el producto de la tabla a un frente para asignarle esa posición (puede repetirse). En el celular selecciona el producto o envase y toca la posición. Conserva los cuatro SKU esenciales.':'Arrastra un envase encima de otro para intercambiarlos. También puedes seleccionar un producto de la tabla y tocar la posición deseada. En celular toca primero el envase que quieres mover y luego el destino. Cada SKU debe aparecer una sola vez.'
+ e('Progress').textContent=count+' de 15 retos con objetivos alcanzados. Los diseños anteriores se conservan y se reevalúan con el criterio de agrupación. Avance guardado en este navegador.'
+ e('How').textContent=level===2?'Arrastra un envase a otra posición para intercambiarlo. Arrastra el producto de la tabla a un frente para asignarle esa posición (puede repetirse). En el celular selecciona el producto o envase y toca la posición. Conserva los cuatro SKU esenciales y las necesidades de compra.':'Arrastra un envase encima de otro para intercambiarlos. También puedes seleccionar un producto de la tabla y tocar la posición deseada. En celular toca primero el envase que quieres mover y luego el destino. Cada SKU debe aparecer una sola vez.'
  e('Note').value=saved[key()]?.note||''
+ }
+ function groupLabel(z){return '<span class="lpGroupLabel" style="background:'+z.groupColor+'">'+z.sub+'</span>'}
+ function setupModes(){
+ const p=getProducts(cat),groups=[...new Set(p.map(x=>x.sub))]
+ e('Tree').innerHTML='<b>'+names[cat]+'</b><div class="lpGroupList">'+groups.map(g=>{let products=p.filter(z=>z.sub===g);return '<div class="lpPanel" style="padding:8px;flex:1 1 170px"><span class="lpGroupLabel" style="background:'+products[0].groupColor+'">'+g+'</span><div class="lpSmall">'+products.map(z=>z.name).join(' · ')+'</div></div>'}).join('')+'</div>'
+ const demos={vertical:[0,1,2,0,1,2,0,1,2],horizontal:[0,0,0,1,1,1,2,2,2],mixta:[0,0,1,0,0,1,2,2,1]}
+ const short={vertical:'Bloques en columnas',horizontal:'Bloques en filas',mixta:'Combina filas y columnas'}
+ e('Modes').innerHTML=Object.keys(modeNames).map(k=>'<button type="button" data-mode="'+k+'" aria-pressed="'+(mode===k)+'"><div class="lpMiniGrid">'+demos[k].map(i=>'<span style="background:'+groupColors[i]+'"></span>').join('')+'</div><b>'+modeNames[k]+'</b><small>'+short[k]+'</small></button>').join('')
+ e('ModeInfo').textContent=modeInfo[mode]+' Los colores identifican necesidades, no nivel de atención. Cambiar la modalidad no mueve productos automáticamente.'
+ e('Modes').querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;selected=null;hasRun=false;storeLayout();setupModes();paint();message('Elegiste '+modeNames[mode]+'. El mismo diseño se evalúa con esta regla. Ajusta los bloques y simula.')})
+ }
+ function structureHTML(g){
+ return '<h3>Coherencia del planograma: <span class="'+(g.ok?'lpGood':'lpBad')+'">'+g.passed+' de '+g.total+' bloques correctos</span></h3><p>'+ (g.ok?'La estructura cumple el criterio de agrupación del ejercicio.':'El diseño aún separa subcategorías o no sigue la modalidad elegida. Puedes corregirlo sin perder de vista las ventas.')+'</p>'+g.rows.map(r=>'<div class="lpStructRow"><span class="lpGroupLabel" style="background:'+r.color+'">'+r.name+'</span><span class="'+(r.ok?'lpGood':'lpBad')+'">'+(r.ok?'✓ ':'○ ')+r.why+'</span></div>').join('')
  }
  function pack(p){return '<div class="lpPackWrap">'+[0,1].map(()=>'<div class="lpPack '+p.shape+'" style="--pack:'+p.color+'"><b>'+p.brand+'</b><i></i><em>'+p.size+'</em></div>').join('')+'</div>'}
  function selectedId(){return selected?selected.from==='slot'?layout[selected.pos]:selected.id:null}
  function updateDetail(){
  let id=selectedId(),p=getProducts(cat),before=calculate(cat,level,baseline(level))
- if(id===null){e('Detail').innerHTML='<p>Elige una referencia para leer sus indicadores. Para empezar, busca el producto motivacional con baja atención en los datos.</p>';return}
+ if(id===null){e('Detail').innerHTML='<p>Elige una referencia para leer sus indicadores. Primero identifica a qué subcategoría pertenece y luego analiza su atención, ventas y margen.</p>';return}
  let z=p[id],v=before.rows[id]
- e('Detail').innerHTML='<span class="lpRole">'+z.role+'</span><h3>'+z.name+'</h3><div class="lpStats"><div class="lpStat">Margen bruto unitario<b>'+cash(z.price-z.cost)+'</b></div><div class="lpStat">Margen %<b>'+z.rate+' %</b></div><div class="lpStat">Atención inicial<b>'+fmt(v.att)+' %</b></div><div class="lpStat">Unidades iniciales<b>'+v.units+'</b></div></div><p>Precio neto '+cash(z.price)+' · Costo neto '+cash(z.cost)+'. '+(level===2?'Capacidad mensual por frente: '+z.capacity+' unidades. ':'')+(essential.includes(id)?'Referencia esencial del caso.':'Referencia de apoyo o crecimiento.')+'</p><p class="lpSmall">Toca un espacio de la estantería para '+(selected.from==='catalog'&&level===2?'asignar un frente a este SKU.':'intercambiar la posición del producto.')+'</p>'
+ e('Detail').innerHTML=groupLabel(z)+' <span class="lpRole">'+z.role+'</span><h3>'+z.name+'</h3><div class="lpStats"><div class="lpStat">Margen bruto unitario<b>'+cash(z.price-z.cost)+'</b></div><div class="lpStat">Margen %<b>'+z.rate+' %</b></div><div class="lpStat">Atención inicial<b>'+fmt(v.att)+' %</b></div><div class="lpStat">Unidades iniciales<b>'+v.units+'</b></div></div><p>Precio neto '+cash(z.price)+' · Costo neto '+cash(z.cost)+'. '+(level===2?'Capacidad mensual por frente: '+z.capacity+' unidades. ':'')+(essential.includes(id)?'Referencia esencial del caso.':'Referencia de apoyo o crecimiento.')+'</p><p class="lpSmall">Toca un espacio de la estantería para '+(selected.from==='catalog'&&level===2?'asignar un frente a este SKU.':'intercambiar la posición del producto.')+'</p>'
  }
  function heatColor(v){return v<25?'#528ee2':v<45?'#e0d14d':v<60?'#f09b45':'#df6255'}
  function paint(){
@@ -179,17 +303,18 @@ window.lineal=function(app){
  e('Shelf').style.setProperty('--cols',cols)
  e('Shelf').innerHTML=levels.map((r,k)=>'<div class="lpRow"><div class="lpShelfLabel" style="background:'+r.color+'"><b>'+r.name+'</b><span>'+r.temp+'</span></div>'+layout.slice(k*cols,(k+1)*cols).map((id,j)=>{
  let z=p[id],pos=k*cols+j,v=Math.round(r.v*z.appeal*100),h=heatColor(v),on=selected?.from==='slot'&&selected.pos===pos
- return '<button class="lpSlot" type="button" draggable="true" data-position="'+pos+'" aria-pressed="'+on+'" aria-label="'+r.name+', posición '+(j+1)+', '+z.name+'">'+pack(z)+'<div class="lpSkuName">'+z.name+'</div><div class="lpPrice">'+cash(z.price)+'</div>'+(heat?'<div class="lpHeat" style="background:radial-gradient(ellipse,'+h+'ad 0%,'+h+'56 46%,transparent 75%)"></div><span class="lpHeatMetric">'+v+' %</span>':'')+'</button>'
+ return '<button class="lpSlot" type="button" draggable="true" data-position="'+pos+'" aria-pressed="'+on+'" aria-label="'+r.name+', posición '+(j+1)+', '+z.name+'">'+pack(z)+'<div class="lpSkuName">'+z.name+'</div>'+groupLabel(z)+'<div class="lpPrice">'+cash(z.price)+'</div>'+(heat?'<div class="lpHeat" style="background:radial-gradient(ellipse,'+h+'ad 0%,'+h+'56 46%,transparent 75%)"></div><span class="lpHeatMetric">'+v+' %</span>':'')+'</button>'
  }).join('')+'</div>').join('')
+ e('Structure').innerHTML=structureHTML(structure(cat,level,layout,mode))
  let base=calculate(cat,level,baseline(level)),order=p.map(x=>x.id)
  if(sort==='att')order.sort((a,b)=>base.rows[a].att-base.rows[b].att)
  if(sort==='margin')order.sort((a,b)=>p[b].rate-p[a].rate)
  if(sort==='sales')order.sort((a,b)=>base.rows[b].sales-base.rows[a].sales)
  if(sort==='units')order.sort((a,b)=>base.rows[b].units-base.rows[a].units)
- e('Data').innerHTML='<thead><tr><th>Producto / rol</th><th>Unidades/mes</th><th>Venta COP</th><th>Margen %</th><th>Atención</th>'+(level===2?'<th>Capacidad/frente</th>':'')+'</tr></thead><tbody>'+order.map(i=>{
+ e('Data').innerHTML='<thead><tr><th>Producto / subcategoría / rol</th><th>Unidades/mes</th><th>Venta COP</th><th>Margen %</th><th>Atención</th>'+(level===2?'<th>Capacidad/frente</th>':'')+'</tr></thead><tbody>'+order.map(i=>{
  let z=p[i],v=base.rows[i]
- return '<tr><td><button type="button" data-catalog="'+i+'" draggable="true" aria-pressed="'+(selected?.from==='catalog'&&selected.id===i)+'"><span class="lpDecor" style="background:'+z.color+'"></span><b>'+z.name+'</b> · '+z.size+'</button><br><span class="lpRole">'+z.role+(essential.includes(i)?' · Esencial':'')+'</span></td><td>'+v.units+'</td><td>'+cash(v.sales)+'</td><td>'+z.rate+' %</td><td>'+fmt(v.att)+' %</td>'+(level===2?'<td>'+z.capacity+'</td>':'')+'</tr>'}).join('')+'</tbody>'
- e('Palette').innerHTML=p.map(z=>'<button type="button" data-catalog="'+z.id+'" draggable="true" aria-pressed="'+(selected?.from==='catalog'&&selected.id===z.id)+'"><span class="lpDecor" style="background:'+z.color+'"></span>'+z.name+'</button>').join('')
+ return '<tr><td><button type="button" data-catalog="'+i+'" draggable="true" aria-pressed="'+(selected?.from==='catalog'&&selected.id===i)+'"><span class="lpDecor" style="background:'+z.color+'"></span><b>'+z.name+'</b> · '+z.size+'</button><br>'+groupLabel(z)+' <span class="lpRole">'+z.role+(essential.includes(i)?' · Esencial':'')+'</span></td><td>'+v.units+'</td><td>'+cash(v.sales)+'</td><td>'+z.rate+' %</td><td>'+fmt(v.att)+' %</td>'+(level===2?'<td>'+z.capacity+'</td>':'')+'</tr>'}).join('')+'</tbody>'
+ e('Palette').innerHTML=p.map(z=>'<button type="button" data-catalog="'+z.id+'" draggable="true" aria-pressed="'+(selected?.from==='catalog'&&selected.id===z.id)+'"><span class="lpDecor" style="background:'+z.color+'"></span>'+z.name+'<br>'+groupLabel(z)+'</button>').join('')
  root.querySelectorAll('[data-catalog]').forEach(b=>{
  b.onclick=()=>{let val=+b.dataset.catalog;selected=selected?.from==='catalog'&&selected.id===val?null:{from:'catalog',id:val};syncSelection();updateDetail();message(selected?'Seleccionaste '+p[val].name+'. Toca la posición donde quieres ubicarlo.':'Selección cancelada.')}
  b.ondragstart=ev=>{drag={from:'catalog',id:+b.dataset.catalog};ev.dataTransfer.setData('text/plain','catman-planograma');ev.dataTransfer.effectAllowed='move'}
@@ -222,30 +347,37 @@ window.lineal=function(app){
  change(z,p[id].name+' ocupa el nivel '+levels[Math.floor(to/width(level))].name.toLowerCase()+'. '+p[old].name+(source.from==='slot'||level!==2?' cambia de posición.':' pierde este frente.'))
  }
  function displayResults(){
- hasRun=true;selected=null;syncSelection();updateDetail();let z=metrics(cat,level,layout),{before,after,fee,delta,checks}=z,p=getProducts(cat)
+ hasRun=true;selected=null;syncSelection();updateDetail();let z=metrics(cat,level,layout,mode),{before,after,fee,delta,checks,grouping}=z,p=getProducts(cat)
  const pass=checks.every(x=>x[1]),changed=layout.some((v,i)=>v!==baseline(level)[i])
- if(pass&&changed){saved[key()]={...saved[key()],passed:true,order:layout.slice()};persist()}
+ if(pass&&changed){saved[key()]={...saved[key()],passed:true,order:layout.slice(),mode};persist()}
  const gains=after.rows.map((r,i)=>r.margin-before.rows[i].margin),top=gains.indexOf(Math.max(...gains)),bottom=gains.indexOf(Math.min(...gains))
  const target=after.rows[1],start=before.rows[1],targetChange=target.att-start.att
- e('Results').innerHTML='<h2>3 · Resultados de tu planograma</h2><p>Comparamos el planograma inicial con tu diseño, usando el mismo escenario de demanda.</p><div class="lpStats"><div class="lpStat">Venta mensual inicial<b>'+cash(before.sales)+'</b></div><div class="lpStat">Venta mensual proyectada<b>'+cash(after.sales)+'</b></div><div class="lpStat">Margen inicial<b>'+cash(before.margin)+'</b></div><div class="lpStat">Margen proyectado<b>'+cash(after.margin)+'</b></div><div class="lpStat">Gasto de implementación<b>'+cash(fee)+'</b></div><div class="lpStat">Aporte incremental<b class="'+(delta>=0?'lpGood':'lpBad')+'">'+signed(delta)+'</b></div></div><div class="lpPanel"><b>'+p[1].name+' · Atención simulada</b><p>Antes · '+fmt(start.att)+' %</p><div class="lpBar"><span style="width:'+start.att+'%"></span></div><p>Después · '+fmt(target.att)+' %</p><div class="lpBar"><span style="width:'+target.att+'%"></span></div><p>'+fmt(targetChange)+' puntos porcentuales de cambio. Las compras proyectadas pasan de '+start.units+' a '+target.units+' unidades.</p></div><h3>Qué ganó y qué cedió</h3><p>'+ (gains[top]>0?p[top].name+' gana '+cash(gains[top])+' de margen bruto. ':'Ningún producto gana margen bruto. ')+(gains[bottom]<0?p[bottom].name+' pierde '+cash(-gains[bottom])+'.':'Ningún producto pierde margen bruto.')+' El resultado de toda la categoría incorpora ambos efectos.</p><div class="lpScroll"><table><thead><tr><th>Producto</th><th>Frentes antes → después</th><th>Atención antes → después</th><th>Unidades antes → después</th><th>Cambio margen COP</th></tr></thead><tbody>'+p.map((x,i)=>'<tr><td>'+x.name+'</td><td>'+before.rows[i].facings+' → '+after.rows[i].facings+'</td><td>'+fmt(before.rows[i].att)+' % → '+fmt(after.rows[i].att)+' %</td><td>'+before.rows[i].units+' → '+after.rows[i].units+'</td><td class="'+(gains[i]>=0?'lpGood':'lpBad')+'">'+signed(gains[i])+'</td></tr>').join('')+'</tbody></table></div><h3>Evaluación de gerencia</h3><p>'+(pass&&changed?'✓ Cumpliste los objetivos del caso. Sustenta tu recomendación.':!changed?'Todavía no has cambiado el planograma. Mueve productos y vuelve a simular.':'Revisa los criterios que faltan y vuelve a intentar.')+'</p>'+checks.map(([t,ok,h])=>'<div class="lpCheck"><b class="'+(ok?'lpGood':'lpBad')+'">'+(ok?'✓ ':'○ ')+t+'</b><div>'+h+'</div></div>').join('')+'<div class="lpQuiz"><label>¿Cuál es el aporte incremental en COP de tu diseño? (Incluye el signo y escribe sin separador de miles).<input id="lpAnswer" inputmode="numeric"></label><button id="lpCheckAnswer">Comprobar cálculo</button><output id="lpFeedback"></output></div><div class="lpActions"><button id="lpHint">Ver sugerencia de mejora</button><button id="lpBack">Seguir reorganizando ↑</button></div><div id="lpSuggestion"></div>'
+ e('Results').innerHTML='<h2>3 · Resultados de tu planograma</h2><p>Comparamos el planograma inicial con tu diseño, usando el mismo escenario de demanda.</p><div class="lpStats"><div class="lpStat">Venta mensual inicial<b>'+cash(before.sales)+'</b></div><div class="lpStat">Venta mensual proyectada<b>'+cash(after.sales)+'</b></div><div class="lpStat">Margen inicial<b>'+cash(before.margin)+'</b></div><div class="lpStat">Margen proyectado<b>'+cash(after.margin)+'</b></div><div class="lpStat">Gasto de implementación<b>'+cash(fee)+'</b></div><div class="lpStat">Aporte incremental<b class="'+(delta>=0?'lpGood':'lpBad')+'">'+signed(delta)+'</b></div></div>'+(delta<0?'<p class="lpMsg"><b>Atención:</b> el diseño reduce el margen bruto incremental. Aunque cumpla el objetivo básico de visibilidad, no debe presentarse como mejora comercial. Prueba otra distribución o revisa el objetivo con gerencia.</p>':'')+'<div class="lpPanel"><b>'+p[1].name+' · Atención simulada</b><p>Antes · '+fmt(start.att)+' %</p><div class="lpBar"><span style="width:'+start.att+'%"></span></div><p>Después · '+fmt(target.att)+' %</p><div class="lpBar"><span style="width:'+target.att+'%"></span></div><p>'+fmt(targetChange)+' puntos porcentuales de cambio. Las compras proyectadas pasan de '+start.units+' a '+target.units+' unidades.</p></div><h3>Qué ganó y qué cedió</h3><p>'+ (gains[top]>0?p[top].name+' gana '+cash(gains[top])+' de margen bruto. ':'Ningún producto gana margen bruto. ')+(gains[bottom]<0?p[bottom].name+' pierde '+cash(-gains[bottom])+'.':'Ningún producto pierde margen bruto.')+' El resultado de toda la categoría incorpora ambos efectos.</p><div class="lpScroll"><table><thead><tr><th>Producto</th><th>Frentes antes → después</th><th>Atención antes → después</th><th>Unidades antes → después</th><th>Cambio margen COP</th></tr></thead><tbody>'+p.map((x,i)=>'<tr><td>'+x.name+'</td><td>'+before.rows[i].facings+' → '+after.rows[i].facings+'</td><td>'+fmt(before.rows[i].att)+' % → '+fmt(after.rows[i].att)+' %</td><td>'+before.rows[i].units+' → '+after.rows[i].units+'</td><td class="'+(gains[i]>=0?'lpGood':'lpBad')+'">'+signed(gains[i])+'</td></tr>').join('')+'</tbody></table></div><h3>Evaluación de la estructura · '+modeNames[mode]+'</h3><div class="lpStructure">'+structureHTML(grouping)+'</div><h3>Evaluación de gerencia</h3><p>'+(pass&&changed?'✓ Cumpliste los objetivos del caso. Sustenta tu recomendación.':!changed?'Todavía no has cambiado el planograma. Mueve productos y vuelve a simular.':'Revisa los criterios que faltan y vuelve a intentar.')+'</p>'+checks.map(([t,ok,h])=>'<div class="lpCheck"><b class="'+(ok?'lpGood':'lpBad')+'">'+(ok?'✓ ':'○ ')+t+'</b><div>'+h+'</div></div>').join('')+'<div class="lpQuiz"><label>¿Cuál es el aporte incremental en COP de tu diseño? (Incluye el signo y escribe sin separador de miles).<input id="lpAnswer" inputmode="numeric"></label><button id="lpCheckAnswer">Comprobar cálculo</button><output id="lpFeedback"></output></div><div class="lpActions"><button id="lpHint">Ver sugerencia de mejora</button><button id="lpCompare">Comparar las tres distribuciones</button><button id="lpBack">Seguir reorganizando ↑</button></div><div id="lpSuggestion"></div><div id="lpCompareResults"></div>'
  e('CheckAnswer').onclick=()=>{let v=e('Answer').value.trim().replace(',','.');e('Feedback').textContent=!/^[+-]?\d+(\.\d+)?$/.test(v)?'Escribe un número válido.':(Math.abs(+v-delta)<.01?'✓ Correcto. ':'Revisa. ')+fmt(after.margin)+' − '+fmt(before.margin)+' − '+fmt(fee)+' = '+fmt(delta)+' COP.'}
- e('Hint').onclick=()=>{let hint=suggestion(cat,level,layout),h=metrics(cat,level,hint),cols=width(level)
- e('Suggestion').innerHTML='<div class="lpPanel"><b>Una distribución para probar</b><p>Esta propuesta usa una búsqueda de cambios sucesivos. No garantiza el máximo matemático.</p>'+levels.map((r,i)=>'<p><b>'+r.name+'</b> · '+hint.slice(i*cols,(i+1)*cols).map(id=>p[id].name).join(' | ')+'</p>').join('')+'<p>Aporte previsto: '+signed(h.delta)+'</p><button id="lpApplyHint">Probar este diseño</button></div>'
+ e('Hint').onclick=()=>{let hint=suggestion(cat,level,layout,mode),cols=width(level)
+ if(!hint){e('Suggestion').innerHTML='<p class="lpMsg">No encontramos una distribución válida con esta búsqueda. Prueba ajustar los bloques o una modalidad diferente.</p>';return}
+ let h=metrics(cat,level,hint,mode)
+ e('Suggestion').innerHTML='<div class="lpPanel"><h3>Una distribución '+modeNames[mode].toLowerCase()+' para probar</h3><p>La propuesta mantiene contiguas las subcategorías antes de buscar margen. Es una alternativa de enseñanza, no un óptimo matemático ni una validación en tienda.</p><div class="lpHintGrid" style="--hintcols:'+cols+'">'+levels.map((r,i)=>'<div><b>'+r.name+'</b></div>'+hint.slice(i*cols,(i+1)*cols).map(id=>'<div style="background:'+p[id].groupColor+'"><b>'+p[id].sub+'</b>'+p[id].name+'</div>').join('')).join('')+'</div><p><b>Coherencia:</b> '+h.grouping.passed+' de '+h.grouping.total+' bloques correctos.</p><p><b>Aporte previsto:</b> '+signed(h.delta)+'</p>'+(h.delta<0?'<p class="lpBad">Esta opción cumple la agrupación pero reduce el margen. Úsala para comparar, no como recomendación comercial definitiva.</p>':'')+'<p><b>Objetivos de gerencia:</b> '+h.checks.filter(x=>x[1]).length+' de '+h.checks.length+'. '+(h.checks.every(x=>x[1])?'Todos se cumplen en esta simulación.':'Todavía falta: '+h.checks.filter(x=>!x[1]).map(x=>x[0]).join('; ')+'.')+'</p><button id="lpApplyHint">Probar este diseño</button></div>'
  e('ApplyHint').onclick=()=>{change(hint,'Aplicaste la propuesta.');displayResults()}}
+ e('Compare').onclick=()=>{
+  const options=Object.keys(modeNames).map(k=>{let o=suggestion(cat,level,layout,k);return {k,o,m:o?metrics(cat,level,o,k):null}})
+  e('CompareResults').innerHTML='<div class="lpPanel"><h3>Comparación de alternativas</h3><p>Cada propuesta mantiene los bloques de subcategorías. Compara el aporte mensual estimado y los objetivos; una ganancia no justifica romper la lógica de compra. No se garantiza el óptimo.</p><div class="lpScroll"><table><thead><tr><th>Organización</th><th>Bloques</th><th>Objetivos</th><th>Aporte COP</th><th></th></tr></thead><tbody>'+options.map(({k,o,m})=>'<tr><td>'+modeNames[k]+'</td>'+(m?'<td>'+m.grouping.passed+'/'+m.grouping.total+'</td><td>'+m.checks.filter(x=>x[1]).length+'/'+m.checks.length+'</td><td class="'+(m.delta>=0?'lpGood':'lpBad')+'">'+signed(m.delta)+'</td><td><button type="button" data-compare-mode="'+k+'">Probar '+modeNames[k].toLowerCase()+'</button></td>':'<td colspan="4">Sin propuesta encontrada</td>')+'</tr>').join('')+'</tbody></table></div></div>'
+  e('CompareResults').querySelectorAll('[data-compare-mode]').forEach(b=>b.onclick=()=>{let a=options.find(x=>x.k===b.dataset.compareMode);mode=a.k;setupModes();change(a.o,'Aplicaste la alternativa '+modeNames[mode]+'.');storeLayout();paint();displayResults()})
+ }
  e('Back').onclick=()=>e('Shelf').scrollIntoView({behavior:'smooth',block:'start'})
  e('Results').hidden=false;e('Progress').textContent=Object.values(saved).filter(x=>x?.passed).length+' de 15 retos con objetivos alcanzados.'
  }
- function switchCase(){cat=+e('Cat').value;level=+e('Level').value;undo.length=0;recover();brief();paint();message('Selecciona o arrastra un producto para comenzar.')}
+ function switchCase(){cat=+e('Cat').value;level=+e('Level').value;undo.length=0;recover();brief();setupModes();paint();message('Selecciona o arrastra un producto para comenzar.')}
  e('Cat').onchange=switchCase;e('Level').onchange=switchCase;e('Sort').onchange=()=>{sort=e('Sort').value;paint()}
  e('Heat').onclick=()=>{heat=!heat;paint()}
  e('Reset').onclick=()=>{change(baseline(level),'Restauraste el planograma inicial.');hasRun=false;e('Results').hidden=true}
  e('Undo').onclick=()=>{if(!undo.length)return;layout=undo.pop();selected=null;hasRun=false;storeLayout();paint();message('Se deshizo el último movimiento.')}
  e('Run').onclick=()=>{displayResults();e('Results').scrollIntoView({behavior:'smooth',block:'start'})}
- e('Note').oninput=()=>{saved[key()]={...saved[key()],note:e('Note').value,order:layout.slice()};persist()}
- e('Export').onclick=()=>{let {before,after,fee,delta}=metrics(cat,level,layout),p=getProducts(cat)
- let rows=[['Caso',names[cat],'Nivel',level+1,'Cifras simuladas COP'],['Producto','Rol','Precio neto','Costo neto','Frentes iniciales','Frentes nuevos','Atención inicial %','Atención nueva %','Unidades iniciales','Unidades nuevas','Margen inicial','Margen nuevo'],...p.map((z,i)=>[z.name,z.role,z.price,z.cost,before.rows[i].facings,after.rows[i].facings,before.rows[i].att,after.rows[i].att,before.rows[i].units,after.rows[i].units,before.rows[i].margin,after.rows[i].margin]),['Margen total inicial',before.margin],['Margen total nuevo',after.margin],['Gasto de cambio',fee],['Aporte',delta],['Mi diseño por nivel',...levels.map((r,i)=>r.name+': '+layout.slice(i*width(level),(i+1)*width(level)).map(id=>p[id].name).join(' / '))],['Conclusión',e('Note').value]]
+ e('Note').oninput=()=>{saved[key()]={...saved[key()],note:e('Note').value,order:layout.slice(),mode};persist()}
+ e('Export').onclick=()=>{let {before,after,fee,delta,grouping}=metrics(cat,level,layout,mode),p=getProducts(cat)
+ let rows=[['Caso',names[cat],'Nivel',level+1,'Cifras simuladas COP','Distribución',modeNames[mode]],['Producto','Subcategoría','Rol','Precio neto','Costo neto','Frentes iniciales','Frentes nuevos','Atención inicial %','Atención nueva %','Unidades iniciales','Unidades nuevas','Margen inicial','Margen nuevo'],...p.map((z,i)=>[z.name,z.sub,z.role,z.price,z.cost,before.rows[i].facings,after.rows[i].facings,before.rows[i].att,after.rows[i].att,before.rows[i].units,after.rows[i].units,before.rows[i].margin,after.rows[i].margin]),['Margen total inicial',before.margin],['Margen total nuevo',after.margin],['Gasto de cambio',fee],['Aporte',delta],['Bloques correctos',grouping.passed, 'Total de bloques',grouping.total],...grouping.rows.map(r=>['Subcategoría',r.name,r.ok?'Correcto':'Revisar',r.why]),['Mi diseño por nivel',...levels.map((r,i)=>r.name+': '+layout.slice(i*width(level),(i+1)*width(level)).map(id=>p[id].name).join(' / '))],['Conclusión',e('Note').value]]
  let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}));a.download='Planograma-CATMAN.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
- recover();brief();paint();message('Primera misión: intenta dar mejor visibilidad al producto motivacional. Después simula y compara.')
+ recover();brief();setupModes();paint();message('Primero revisa las subcategorías y elige la organización. Luego agrupa sus productos y busca una mejor ubicación. Simula para comparar.')
  return ()=>{}
 }
 })()
