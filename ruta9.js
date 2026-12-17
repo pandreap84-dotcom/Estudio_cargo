@@ -169,7 +169,8 @@ closePilot?.();closePilot=null
 silence()
 const h=location.hash.slice(1),part=h.match(/^(niveles|modulos)(?:-(\d+))?$/),old=h==='zonas'||h==='taller30'||h==='biblioteca'||/^recurso-\d+$/.test(h)
 app.hidden=old;by('previous9').hidden=!old;by('back9').hidden=!old
-if(h==="mirada"){current=0;closeEye=window.mirada(app);window.scrollTo(0,0);return}
+if(h==="mirada"){current=0;closeEye=window.lineal(app);window.scrollTo(0,0);return}
+if(h==="mirada-estudio"){current=0;closeEye=window.mirada(app);window.scrollTo(0,0);return}
 if(h==="flujo"){current=0;window.flujo(app);window.scrollTo(0,0);return}
 if(/^simulador(-[1-8])?$/.test(h)){current=0;app.innerHTML="";window.mercado(app,Number(h.split("-")[1])||0);window.scrollTo(0,0);return}
 if(old){by("clip9")?.pause();by('back9').textContent='← Volver a '+(state.last?label(+state.last.split('-')[1]):'la ruta CATMAN');window.openPrevious9(h);return}
